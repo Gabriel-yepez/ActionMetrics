@@ -41,6 +41,17 @@ const router = Router();
     // Logout (limpia la cookie)
     router.post("/auth/logout", logoutUser)
 
+    // Los identificadores de las rutas deben ser enteros positivos (si no, 400 en lugar
+    // de llegar a la base de datos y terminar en un error 500)
+    for (const param of ["id", "userId", "idUsuario", "idEvaluacion"]) {
+        router.param(param, (req, res, next, value) => {
+            if (!/^[1-9]\d{0,8}$/.test(value)) {
+                return res.status(400).json({ ok: false, data: null, message: "Identificador inválido." })
+            }
+            next()
+        })
+    }
+
     // --- Todas las rutas siguientes requieren autenticación ---
     router.use(verifyToken);
 

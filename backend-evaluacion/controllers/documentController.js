@@ -1,3 +1,4 @@
+const crypto = require('crypto');
 const documentService = require('../services/documentService');
 const { getAllowedExtension } = require('../middleware/uploadMiddleware');
 const { Objetivo } = require('../db/sequelize');
@@ -47,7 +48,9 @@ class DocumentController {
 
       // Extensión ya validada contra el tipo del archivo en el middleware de subida
       const fileExt = getAllowedExtension(req.file);
-      const customFileName = `obj_${objetivoId}_${dateStr}${fileExt}`;
+      // Sufijo aleatorio: el nombre no se puede adivinar y dos subidas en el mismo minuto
+      // no se sobrescriben (antes un compañero podía reemplazar el documento de otro)
+      const customFileName = `obj_${objetivoId}_${dateStr}_${crypto.randomBytes(6).toString('hex')}${fileExt}`;
 
       const document = await documentService.saveDocument(req.file, customFileName);
 

@@ -166,12 +166,31 @@ los devuelve descifrados, así que el frontend no cambia:
   **Guarda una copia segura fuera del servidor: si se pierde, los datos cifrados no se pueden recuperar.**
 - Quien acceda a la base de datos o a una copia de seguridad sin la clave solo ve texto cifrado. Cada valor
   va ligado a su tabla y columna: si se modifica o se copia a otro campo, no se descifra.
-- Los datos existentes se cifran con `node db/cifrar-datos.js` (también lo hacen `db/setup.js` y cada despliegue).
+- Los datos existentes se cifran con `node db/cifrar-datos.js` (también lo hacen `db/setup.js` y cada despliegue, a través de `db/migraciones.js`).
 - Cambio de clave: nueva en `DATA_ENCRYPTION_KEY`, anterior en `DATA_ENCRYPTION_OLD_KEYS`, ejecutar
   `node db/cifrar-datos.js` y luego quitar la anterior.
 - `nombre_usuario` no se cifra porque se usa para iniciar sesión. La búsqueda de usuarios se hace en el
   backend sobre los datos ya descifrados.
 - Los PDF de reportes y documentos subidos se guardan como archivos (volumen `uploads`), no en la base de datos.
+
+Cuentas y sesiones
+------------------
+
+- **Registro con aprobación:** cualquiera puede registrarse desde `/registro` y elegir su departamento,
+  pero la cuenta queda *pendiente* (siempre como empleado) y no puede iniciar sesión hasta que el admin de
+  ese departamento o el super admin la apruebe desde **Personal** (icono ✓ junto al aviso
+  "Pendiente de aprobación").
+- **Permisos:** un admin de departamento gestiona a los empleados de su departamento y a sí mismo, no a
+  otros admins. Solo el super admin gestiona admins.
+- **Contraseñas:** mínimo 8 caracteres (máximo 72 bytes, el límite de bcrypt).
+- **Cerrar sesión** invalida en el servidor todas las sesiones abiertas del usuario (también las de otros
+  equipos), y **cambiar la contraseña** también las cierra. Tras el primer despliegue con este cambio
+  todos los usuarios deben volver a iniciar sesión una vez.
+- Los nombres de usuario son únicos (índice `usuario_nombre_usuario_unico`). Si una base antigua tiene
+  duplicados, `db/migraciones.js` avisa y no crea el índice hasta que se resuelvan.
+- Dependencias: la CI exige 0 vulnerabilidades altas en las dependencias de producción. Quedan avisos solo
+  en herramientas de desarrollo y empaquetado (`tar` vía electron-builder/node-gyp, `minimatch`, `glob`),
+  que no llegan al servidor ni procesan datos de usuarios; su corrección requiere versiones mayores.
 
 Ejecución con Docker
 --------------------

@@ -55,6 +55,9 @@ export default function Login() {
             }, 3000)
             toast.success(t('welcomeBack'))
           }
+          else if (response.status === 403) {
+            toast.error(t('pendingApproval'))
+          }
           else {
             toast.error(responseData.message || t('invalidCredentials'))
           }

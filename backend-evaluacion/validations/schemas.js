@@ -1,17 +1,22 @@
 const { z } = require('zod');
 
+// Contraseñas: mínimo 8 caracteres; máximo 72 bytes porque bcrypt ignora lo que sigue
+const password = () => z.string()
+  .min(8, 'La contraseña debe tener al menos 8 caracteres')
+  .refine(p => Buffer.byteLength(p, 'utf8') <= 72, 'La contraseña es demasiado larga (máximo 72 bytes)');
+
 const cedulaError = (issue) => (issue.input === undefined ? 'La cédula es requerida' : 'La cédula debe ser un número');
 
 // --- Auth ---
 
 const loginSchema = z.object({
   nombre_usuario: z.string().min(1, 'El nombre de usuario es requerido').max(50, 'Máximo 50 caracteres'),
-  password: z.string().min(1, 'La contraseña es requerida'),
+  password: z.string().min(1, 'La contraseña es requerida').max(1000, 'Contraseña inválida'),
 });
 
 const registerSchema = z.object({
   nombre_usuario: z.string().min(3, 'Mínimo 3 caracteres').max(50, 'Máximo 50 caracteres'),
-  password: z.string().min(6, 'La contraseña debe tener al menos 6 caracteres').max(100, 'Máximo 100 caracteres'),
+  password: password(),
   nombre: z.string().min(2, 'Mínimo 2 caracteres').max(100, 'Máximo 100 caracteres'),
   apellido: z.string().min(2, 'Mínimo 2 caracteres').max(100, 'Máximo 100 caracteres'),
   email: z.string().email('Email inválido').max(255, 'Máximo 255 caracteres'),
@@ -24,7 +29,7 @@ const registerSchema = z.object({
 
 const createUserSchema = z.object({
   nombre_usuario: z.string().min(3, 'Mínimo 3 caracteres').max(50, 'Máximo 50 caracteres'),
-  password: z.string().min(6, 'La contraseña debe tener al menos 6 caracteres').max(100, 'Máximo 100 caracteres'),
+  password: password(),
   nombre: z.string().min(2, 'Mínimo 2 caracteres').max(100, 'Máximo 100 caracteres'),
   apellido: z.string().min(2, 'Mínimo 2 caracteres').max(100, 'Máximo 100 caracteres'),
   email: z.string().email('Email inválido').max(255, 'Máximo 255 caracteres'),
@@ -35,13 +40,14 @@ const createUserSchema = z.object({
 
 const updateUserSchema = z.object({
   nombre_usuario: z.string().min(3).max(50).optional(),
-  password: z.string().min(6).max(100).optional(),
+  password: password().optional(),
   nombre: z.string().min(2).max(100).optional(),
   apellido: z.string().min(2).max(100).optional(),
   email: z.string().email('Email inválido').max(255).optional(),
   ci: z.number().int().positive().optional(),
   id_rol: z.number().int().min(1).max(3).optional(),
   id_departamento: z.number().int().positive().optional().nullable(),
+  aprobado: z.boolean().optional(),
 });
 
 // --- Objetivos ---
@@ -118,7 +124,7 @@ const updateDepartamentoSchema = z.object({
 // --- Evaluaciones ---
 
 const createEvaluacionSchema = z.object({
-  reportId: z.string().min(1, 'Se requiere el ID del reporte'),
+  reportId: z.string().min(1, 'Se requiere el ID del reporte').max(100),
 });
 
 // --- Param ID ---

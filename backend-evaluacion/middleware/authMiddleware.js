@@ -27,6 +27,8 @@ const generateToken = (user) => {
     nombre_usuario: user.nombre_usuario,
     id_rol: user.id_rol,
     id_departamento: user.id_departamento,
+    // Versión de sesión: si cambia (logout, cambio de contraseña) el token deja de valer
+    sv: user.sesion_version ?? 0,
   };
   return jwt.sign(payload, JWT_SECRET, { expiresIn: JWT_EXPIRES_IN, algorithm: JWT_ALGORITHM });
 };
@@ -97,16 +99,33 @@ const verifyToken = async (req, res, next) => {
     // Rol y departamento se leen de la BD: un usuario eliminado o con permisos
     // cambiados no conserva los del token hasta que expire.
     const user = await Usuario.findByPk(decoded.id, {
-      attributes: ['id', 'nombre_usuario', 'id_rol', 'id_departamento'],
+      attributes: ['id', 'nombre_usuario', 'id_rol', 'id_departamento', 'aprobado', 'sesion_version'],
     });
-    if (!user) {
+    // Usuario eliminado, cuenta no aprobada (o desactivada) o sesión cerrada después de
+    // emitir el token (logout, cambio de contraseña): el token ya no vale
+    if (!user || !user.aprobado || decoded.sv !== user.sesion_version) {
       clearTokenCookie(res);
-      return res.status(401).json({ ok: false, data: null, message: 'Usuario no válido. Inicie sesión nuevamente.' });
+      return res.status(401).json({ ok: false, data: null, message: 'Sesión no válida. Inicie sesión nuevamente.' });
     }
-    req.user = user.get({ plain: true });
+    const { aprobado: _a, sesion_version: _sv, ...plainUser } = user.get({ plain: true });
+    req.user = plainUser;
     next();
   } catch (error) {
     next(error);
+  }
+};
+
+/**
+ * Cierra todas las sesiones del usuario del token (si es válido): incrementa su versión de
+ * sesión, así que el token deja de valer aunque alguien lo haya copiado antes del logout.
+ */
+const revokeSessions = async (token) => {
+  if (!token) return;
+  try {
+    const decoded = jwt.verify(token, JWT_SECRET, { algorithms: [JWT_ALGORITHM] });
+    await Usuario.increment('sesion_version', { where: { id: decoded.id, sesion_version: decoded.sv } });
+  } catch {
+    // Token inválido o expirado: no hay sesión que cerrar
   }
 };
 
@@ -142,4 +161,4 @@ function parseExpiry(expiry) {
   return value * (multipliers[unit] || 3600000);
 }
 
-module.exports = { generateToken, setTokenCookie, clearTokenCookie, verifyToken, requireAdmin, requireSuperAdmin, JWT_SECRET };
+module.exports = { generateToken, setTokenCookie, clearTokenCookie, verifyToken, revokeSessions, requireAdmin, requireSuperAdmin, JWT_SECRET };

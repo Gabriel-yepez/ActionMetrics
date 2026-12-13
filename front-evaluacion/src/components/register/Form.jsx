@@ -80,10 +80,11 @@ export default function Form() {
         const responseData = await response.json()
 
         if(response.ok && responseData.ok){
-            toast.success(t('success'))
+            // La cuenta queda pendiente de aprobación: no hay sesión iniciada
+            toast.success(t('success'), { autoClose: 5000 })
             setTimeout(() => {
               router.push('/')
-            }, 2000)
+            }, 5000)
         }
         else {
           toast.error(responseData.message || t('error'))

@@ -38,10 +38,11 @@
   "validation": {
     "required": "Este campo es requerido",
     "minLength": "Mínimo 3 caracteres",
-    "minLengthPassword": "La contraseña debe tener al menos 6 caracteres",
+    "minLengthPassword": "La contraseña debe tener al menos 8 caracteres",
     "invalidEmail": "Email inválido",
     "onlyNumbers": "Solo se permiten números",
-    "endDateBeforeStart": "La fecha de fin no puede ser anterior a la de inicio"
+    "endDateBeforeStart": "La fecha de fin no puede ser anterior a la de inicio",
+    "maxLengthPassword": "La contraseña puede tener como máximo 72 caracteres"
   },
   "nav": {
     "home": "Inicio",
@@ -63,7 +64,8 @@
     "submit": "Iniciar",
     "register": "Registrarse",
     "welcomeBack": "Bienvenido de vuelta. Redirigiendo al panel...",
-    "invalidCredentials": "Usuario o contraseña incorrectos. Verifique sus credenciales."
+    "invalidCredentials": "Usuario o contraseña incorrectos. Verifique sus credenciales.",
+    "pendingApproval": "Tu cuenta está pendiente de aprobación por un administrador."
   },
   "register": {
     "welcome": "Bienvenidos a ActionMetrics",
@@ -88,7 +90,7 @@
     "department": "Departamento",
     "selectDepartment": "Seleccionar departamento",
     "submit": "Registar",
-    "success": "Cuenta creada correctamente. Redirigiendo al inicio de sesión...",
+    "success": "Cuenta creada. Un administrador debe aprobarla antes de que puedas iniciar sesión.",
     "error": "No se pudo crear la cuenta. Verifique los datos ingresados e intente de nuevo.",
     "backToLogin": "Volver al inicio de sesión"
   },
@@ -253,7 +255,10 @@
     "selectDepartment": "Seleccionar departamento",
     "createSuccess": "Usuario creado exitosamente.",
     "createError": "No se pudo crear el usuario. Verifique los datos e intente de nuevo.",
-    "allFieldsRequired": "Todos los campos son requeridos."
+    "allFieldsRequired": "Todos los campos son requeridos.",
+    "pendingApproval": "Pendiente de aprobación",
+    "approve": "Aprobar cuenta",
+    "approveError": "No se pudo aprobar la cuenta."
   },
   "performance": {
     "employeePerformance": "Rendimiento de Empleados",

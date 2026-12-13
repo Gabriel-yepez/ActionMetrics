@@ -1,7 +1,7 @@
 const EvaluacionServices = require("../services/evaluacionServices");
 const HabilidadServices = require("../services/habilidadServices");
 const PrinterServices = require("../services/printerServices");
-const { getReportDefinitionById } = require('../controllers/reportControllers');
+const { getReportDefinitionById, removeReportDefinition } = require('../controllers/reportControllers');
 const { generarConteoGeneral, generarConteoUsuario } = require('../services/datosChart');
 const { getScopedUserIds, canAccessUser, canAccessEvaluacion } = require('../middleware/access');
 
@@ -48,7 +48,7 @@ const createEvaluacion = async (req, res) => {
             });
         }
 
-        const cachedReport = getReportDefinitionById(reportId);
+        const cachedReport = getReportDefinitionById(reportId, req.user.id);
 
         if (!cachedReport) {
             return res.status(404).json({
@@ -73,6 +73,7 @@ const createEvaluacion = async (req, res) => {
         };
 
         const evaluacion = await evaluacionServices.createEvaluacion(evaluacionData);
+        removeReportDefinition(reportId);
 
         const habilidadData = {
             puntuacion: reportData.puntuacion,

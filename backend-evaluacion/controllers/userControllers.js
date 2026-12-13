@@ -10,15 +10,21 @@ const accesoDenegado = (res) =>
     res.status(403).json({ ok: false, data: null, message: "Acceso denegado." })
 
 /**
- * Un admin de departamento solo gestiona usuarios de su departamento que no sean super admin.
+ * Un admin de departamento gestiona su propia cuenta y los empleados de su departamento.
+ * No puede modificar ni eliminar a otros admins (podría cambiarles la contraseña y
+ * entrar con su cuenta) ni a super admins.
  */
 const puedeGestionarUsuario = (reqUser, target) => {
     if (isSuperAdmin(reqUser)) return true
-    return reqUser.id_rol === ROL.ADMIN
-        && !!reqUser.id_departamento
-        && target.id_rol !== ROL.SUPER_ADMIN
+    if (reqUser.id_rol !== ROL.ADMIN) return false
+    if (target.id === reqUser.id) return true
+    return !!reqUser.id_departamento
+        && target.id_rol === ROL.EMPLEADO
         && target.id_departamento === reqUser.id_departamento
 }
+
+const usuarioDuplicado = (res) =>
+    res.status(409).json({ ok: false, data: null, message: "El nombre de usuario ya existe." })
 
 const getAllUsers = async (req, res)=>{
 
@@ -28,7 +34,9 @@ const getAllUsers = async (req, res)=>{
         const filter = departamentoId ? { id_departamento: departamentoId } : null
 
         const esEmpleado = req.user.id_rol === ROL.EMPLEADO
-        let users = await services.getAllUsers(filter, esEmpleado ? ATRIBUTOS_PUBLICOS : null)
+        // Un empleado no ve las cuentas pendientes de aprobación de su departamento
+        const where = esEmpleado ? { ...filter, aprobado: true } : filter
+        let users = await services.getAllUsers(where, esEmpleado ? ATRIBUTOS_PUBLICOS : null)
 
         // Nombre, apellido y email están cifrados en la base de datos: la búsqueda se hace
         // sobre los datos ya descifrados. Un empleado no ve emails, así que tampoco busca por ellos.
@@ -71,6 +79,8 @@ const createUser = async (req, res)=>{
             newUser.id_departamento = req.user.id_departamento;
         }
 
+        if (await services.getUserByfield({ nombre_usuario: newUser.nombre_usuario })) return usuarioDuplicado(res)
+
         const result = await services.createUser(newUser)
         res.status(201).json({ ok: true, data: result, message: "Usuario creado exitosamente." })
       } catch (error) {
@@ -91,7 +101,11 @@ const updateUser = async (req, res)=>{
             // Un gerente no puede ascender a super admin ni mover usuarios de departamento
             if (data.id_rol === ROL.SUPER_ADMIN) return accesoDenegado(res)
             delete data.id_departamento
+            // Ni aprobar o desactivar su propia cuenta
+            if (target.id === req.user.id) delete data.aprobado
         }
+        if (data.nombre_usuario && data.nombre_usuario !== target.nombre_usuario
+            && await services.getUserByfield({ nombre_usuario: data.nombre_usuario })) return usuarioDuplicado(res)
 
         const user = await services.updateUser(req.params.id, data)
         res.status(200).json({ ok: true, data: user, message: "Usuario actualizado exitosamente." })

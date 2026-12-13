@@ -33,13 +33,27 @@ const dB = (await root.req('POST', '/api/departamentos', { nombre: 'Soporte' }))
 const mk = async (u, rol, dep) => (await root.req('POST', '/api/usuarios', { nombre_usuario: u, password: pw, nombre: u, apellido: 'Test', email: `${u}@x.com`, ci: Math.floor(Math.random()*1e7)+1, id_rol: rol, id_departamento: dep })).data.data;
 await mk('adminA', 1, dA); await mk('adminB', 1, dB);
 
-// 1. Registro público con id_rol=3
+// 1. Registro público: queda como empleado y pendiente de aprobación (sin sesión)
 const reg = await new Client().req('POST', '/api/auth/register', { nombre_usuario: 'empA1', password: pw, nombre: 'Emp', apellido: 'Uno', email: 'e1@x.com', ci: 111, id_rol: 3, id_departamento: dA });
-check('Registro público ignora id_rol=3 (queda empleado)', reg.data.data?.id_rol === 2, `id_rol=${reg.data.data?.id_rol}`);
+check('Registro público queda pendiente y sin cookie de sesión', reg.status === 201 && reg.data.data?.aprobado === false && !(reg.headers.get('set-cookie') || '').startsWith('token='), `status ${reg.status}`);
 check('Registro no devuelve el hash', !('password' in (reg.data.data||{})));
+check('Registro público ignora id_rol=3 (queda empleado)', (await root.req('GET', `/api/usuarios/${reg.data.data.id}`)).data.data?.id_rol === 2);
+check('Registro con contraseña débil rechazado', (await new Client().req('POST', '/api/auth/register', { nombre_usuario: 'debil', password: 'abc12', nombre: 'De', apellido: 'Bil', email: 'd@x.com', ci: 5 })).status === 400);
 await new Client().req('POST', '/api/auth/register', { nombre_usuario: 'empA2', password: pw, nombre: 'Emp', apellido: 'Dos', email: 'e2@x.com', ci: 222, id_departamento: dA });
 await new Client().req('POST', '/api/auth/register', { nombre_usuario: 'empB1', password: pw, nombre: 'Emp', apellido: 'Tres', email: 'e3@x.com', ci: 333, id_departamento: dB });
 await new Client().req('POST', '/api/auth/register', { nombre_usuario: 'sinDep', password: pw, nombre: 'Sin', apellido: 'Dep', email: 'e4@x.com', ci: 444 });
+
+const pendiente = await new Client().login('empA1', pw);
+check('Cuenta pendiente no puede iniciar sesión', pendiente.status === 403 && !(pendiente.headers.get('set-cookie') || '').startsWith('token='), `status ${pendiente.status}`);
+const idDe = async (u) => (await root.req('GET', `/api/usuarios?search=${u}`)).data.data.find(x => x.nombre_usuario === u).id;
+const [idA1, idA2, idB1, idSin] = await Promise.all(['empA1', 'empA2', 'empB1', 'sinDep'].map(idDe));
+const adminA0 = new Client(); await adminA0.login('adminA', pw);
+check('Admin A no aprueba cuentas de otro departamento', (await adminA0.req('PUT', `/api/usuarios/${idB1}`, { aprobado: true })).status === 403);
+check('Admin A aprueba a un empleado de su departamento', (await adminA0.req('PUT', `/api/usuarios/${idA1}`, { aprobado: true })).data.data?.aprobado === true);
+const empA1tmp = new Client(); await empA1tmp.login('empA1', pw);
+check('Empleado no ve cuentas pendientes de su departamento', !((await empA1tmp.req('GET', '/api/usuarios')).data.data || []).some(u => u.id === idA2));
+await adminA0.req('PUT', `/api/usuarios/${idA2}`, { aprobado: true });
+for (const id of [idB1, idSin]) await root.req('PUT', `/api/usuarios/${id}`, { aprobado: true });
 
 const [adminA, adminB, empA1, empA2, empB1, sinDep] = await Promise.all(['adminA','adminB','empA1','empA2','empB1','sinDep'].map(async u => { const c = new Client(); const r = await c.login(u, pw); c.id = r.data.data.id; return c; }));
 
@@ -91,6 +105,8 @@ if (oA1 && oA2 && gA2 && oB1) {
   const up = async (c, objetivoId, name, type, content='%PDF-1.4\n') => { const f = new FormData(); f.append('document', new Blob([content], { type }), name); f.append('objetivoId', String(objetivoId)); return c.req('POST', '/api/documentos', f, true); };
   const ok = await up(empA1, oA1.id, 'evidencia.pdf', 'application/pdf');
   check('Empleado sube documento a su objetivo', ok.status === 201 && !('path' in ok.data.data), ok.data.data?.fileName);
+  const ok2 = await up(empA1, oA1.id, 'evidencia.pdf', 'application/pdf');
+  check('Nombre de documento no predecible y sin sobrescribir', /_[0-9a-f]{12}\.pdf$/.test(ok.data.data.fileName) && ok2.data.data.fileName !== ok.data.data.fileName);
   check('HTML disfrazado de imagen rechazado (XSS)', (await up(empA1, oA1.id, 'x.html', 'image/png', '<script>alert(1)</script>')).status === 400);
   check('Subir a objetivo de otro depto rechazado', (await up(empA1, oB1.id, 'a.pdf', 'application/pdf')).status === 403);
   check('objetivoId con path traversal rechazado', (await up(empA1, '../../../app/x', 'a.pdf', 'application/pdf')).status === 400);
@@ -138,6 +154,32 @@ const forged = new Client(); forged.cookie = 'token=' + none;
 check('Token con alg=none rechazado', (await forged.req('GET', '/api/usuarios')).status === 401);
 await root.req('DELETE', `/api/usuarios/${empB1.id}`);
 check('Token de usuario eliminado deja de funcionar', (await empB1.req('GET', '/api/auth/me')).status === 401);
+
+// Sesiones: el logout y el cambio de contraseña invalidan los tokens en el servidor
+const copia = new Client(); await copia.login('empA1', pw);
+const robada = new Client(); robada.cookie = copia.cookie;
+await copia.req('POST', '/api/auth/logout');
+check('Token copiado deja de valer tras el logout', (await robada.req('GET', '/api/auth/me')).status === 401);
+const sesionA2 = new Client(); await sesionA2.login('empA2', pw);
+check('Admin cambia la contraseña de su empleado', (await adminA.req('PUT', `/api/usuarios/${empA2.id}`, { password: 'NuevaClave123' })).status === 200);
+check('Cambio de contraseña cierra las sesiones abiertas', (await sesionA2.req('GET', '/api/auth/me')).status === 401);
+check('Login con la contraseña nueva', (await new Client().login('empA2', 'NuevaClave123')).status === 200);
+
+// Admins del mismo departamento: uno no puede tomar la cuenta del otro
+await mk('adminA2', 1, dA);
+const idAdminA2 = await idDe('adminA2');
+check('Admin no cambia la contraseña de otro admin', (await adminA.req('PUT', `/api/usuarios/${idAdminA2}`, { password: 'Tomada12345' })).status === 403);
+check('Admin no elimina a otro admin', (await adminA.req('DELETE', `/api/usuarios/${idAdminA2}`)).status === 403);
+check('Admin edita su propia cuenta', (await adminA.req('PUT', `/api/usuarios/${adminA.id}`, { nombre: 'Admin A' })).status === 200);
+check('Nombre de usuario repetido rechazado', (await root.req('POST', '/api/usuarios', { nombre_usuario: 'adminA', password: pw, nombre: 'Dup', apellido: 'Dup', email: 'dup@x.com', ci: 9, id_rol: 2, id_departamento: dA })).status === 409);
+check('Identificador no numérico → 400', (await root.req('GET', '/api/usuarios/abc')).status === 400);
+
+// Reportes en caché: ID aleatorio, solo para el evaluador que lo generó y de un solo uso
+const r2 = await adminA.req('POST', '/api/reportes', { ...rep, fecha: '2026-10-16' });
+const id2 = r2.headers.get('x-report-id');
+check('ID de reporte aleatorio', /^[0-9a-f-]{36}$/.test(id2 || ''), id2);
+check('Otro evaluador no guarda un reporte ajeno', (await root.req('POST', '/api/evaluaciones', { reportId: id2 })).status === 404);
+check('Un reporte ya guardado no se guarda dos veces', (await adminA.req('POST', '/api/evaluaciones', { reportId: r.headers.get('x-report-id') })).status === 404);
 
 console.log(`\n${pass} OK, ${fail} FAIL`);
 if (fail > 0 || pass === 0) process.exit(1);

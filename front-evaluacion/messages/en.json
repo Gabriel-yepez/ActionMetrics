@@ -38,10 +38,11 @@
   "validation": {
     "required": "This field is required",
     "minLength": "Minimum 3 characters",
-    "minLengthPassword": "Password must be at least 6 characters",
+    "minLengthPassword": "Password must be at least 8 characters",
     "invalidEmail": "Invalid email",
     "onlyNumbers": "Only numbers allowed",
-    "endDateBeforeStart": "End date cannot be before start date"
+    "endDateBeforeStart": "End date cannot be before start date",
+    "maxLengthPassword": "Password can be at most 72 characters"
   },
   "nav": {
     "home": "Home",
@@ -63,7 +64,8 @@
     "submit": "Sign In",
     "register": "Register",
     "welcomeBack": "Welcome back. Redirecting to dashboard...",
-    "invalidCredentials": "Invalid username or password. Please check your credentials."
+    "invalidCredentials": "Invalid username or password. Please check your credentials.",
+    "pendingApproval": "Your account is pending approval by an administrator."
   },
   "register": {
     "welcome": "Welcome to ActionMetrics",
@@ -88,7 +90,7 @@
     "department": "Department",
     "selectDepartment": "Select department",
     "submit": "Register",
-    "success": "Account created successfully. Redirecting to sign in...",
+    "success": "Account created. An administrator must approve it before you can sign in.",
     "error": "Could not create account. Check the entered data and try again.",
     "backToLogin": "Back to login"
   },
@@ -253,7 +255,10 @@
     "selectDepartment": "Select department",
     "createSuccess": "User created successfully.",
     "createError": "Could not create user. Check the data and try again.",
-    "allFieldsRequired": "All fields are required."
+    "allFieldsRequired": "All fields are required.",
+    "pendingApproval": "Pending approval",
+    "approve": "Approve account",
+    "approveError": "Could not approve the account."
   },
   "performance": {
     "employeePerformance": "Employee Performance",

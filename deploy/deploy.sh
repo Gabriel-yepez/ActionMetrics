@@ -42,10 +42,10 @@ start() {
   compose up -d --no-build --remove-orphans --wait --wait-timeout "$WAIT_TIMEOUT"
 }
 
-# Con la imagen nueva: cifra los datos sensibles pendientes y adapta sus columnas
-# (no hace nada si ya está todo cifrado ni si la base de datos aún no tiene tablas)
+# Con la imagen nueva: aplica los cambios de esquema y cifra los datos sensibles pendientes
+# (idempotente; no hace nada si la base de datos aún no tiene tablas)
 migrate() {
-  compose run --rm backend node db/cifrar-datos.js
+  compose run --rm backend node db/migraciones.js
 }
 
 echo "==> Desplegando $IMAGE_PREFIX-{backend,frontend}:$IMAGE_TAG (anterior: ${PREVIOUS_TAG:-ninguna})"

@@ -8,6 +8,9 @@ import TableRow from "@mui/material/TableRow"
 import Paper from "@mui/material/Paper"
 import IconButton from "@mui/material/IconButton"
 import DeleteIcon from "@mui/icons-material/Delete"
+import CheckCircleIcon from "@mui/icons-material/CheckCircle"
+import Chip from "@mui/material/Chip"
+import Tooltip from "@mui/material/Tooltip"
 import AddIcon from "@mui/icons-material/Add"
 import CircularProgress from "@mui/material/CircularProgress"
 import Alert from "@mui/material/Alert"
@@ -23,7 +26,7 @@ import { useTranslations } from 'next-intl'
 import { useDebounce } from "@uidotdev/usehooks"
 import { useUserStore } from "@/store/userStore"
 import { useSesionStore } from "@/store/sesionStore"
-import { useUsers, useDeleteUser, useCreateUser, useDepartamentos } from "@/hooks/useQueries"
+import { useUsers, useDeleteUser, useCreateUser, useApproveUser, useDepartamentos } from "@/hooks/useQueries"
 import { useState } from "react"
 import { validateWithSchema, hasErrors } from "@/helper/formValidation"
 import { createUserSchema } from "@/validations/schemas"
@@ -62,6 +65,7 @@ export default function ListaPersonal() {
 
     // Manejo de eliminación con TanStack Query mutation
     const deleteUser = useDeleteUser()
+    const approveUser = useApproveUser()
     const createUser = useCreateUser()
     const { data: departamentos = [] } = useDepartamentos()
 
@@ -194,6 +198,12 @@ export default function ListaPersonal() {
           </Alert>
         )}
 
+        {approveUser.isError && (
+          <Alert severity="error" className="mb-4">
+            {t('approveError')} {approveUser.error?.message}
+          </Alert>
+        )}
+
         {deleteUser.isError && (
           <Alert severity="error" className="mb-4">
             {t('deleteError')} {deleteUser.error?.message || t('deleteErrorDetail')}
@@ -225,7 +235,12 @@ export default function ListaPersonal() {
                 {users.length > 0 ? (
                   users.map((user) => (
                     <TableRow key={user.id}>
-                      <TableCell sx={{ fontSize: '1rem', px: '8px' }} align="center">{user.nombre}</TableCell>
+                      <TableCell sx={{ fontSize: '1rem', px: '8px' }} align="center">
+                        {user.nombre}
+                        {user.aprobado === false && (
+                          <Chip label={t('pendingApproval')} color="warning" size="small" sx={{ ml: 1 }} />
+                        )}
+                      </TableCell>
                       <TableCell sx={{ fontSize: '1rem', px: '8px' }} align="center">{user.apellido}</TableCell>
                       <TableCell sx={{ fontSize: '1rem', px: '8px' }} align="center">{user.email}</TableCell>
                       <TableCell sx={{ fontSize: '1rem', px: '8px' }} align="center">{t('vPrefix')}{user.ci}</TableCell>
@@ -233,6 +248,20 @@ export default function ListaPersonal() {
                       {isAdmin &&
 
                       <TableCell align="center" sx={{ px: '8px' }}>
+                        {user.aprobado === false && (
+                          <Tooltip title={t('approve')}>
+                            <span>
+                              <IconButton
+                                color="success"
+                                aria-label={t('approve')}
+                                onClick={() => approveUser.mutate(user.id)}
+                                disabled={approveUser.isPending}
+                              >
+                                <CheckCircleIcon />
+                              </IconButton>
+                            </span>
+                          </Tooltip>
+                        )}
                         <IconButton
                           color="error"
                           aria-label={tCommon('delete')}

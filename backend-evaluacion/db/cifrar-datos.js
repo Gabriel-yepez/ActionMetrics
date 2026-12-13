@@ -5,7 +5,7 @@
  *
  *   node db/cifrar-datos.js
  *
- * Lo ejecutan también db/setup.js y deploy/deploy.sh en cada despliegue.
+ * Lo ejecutan también db/setup.js y db/migraciones.js (en cada despliegue).
  * Cambiar la clave: poner la nueva en DATA_ENCRYPTION_KEY, la anterior en
  * DATA_ENCRYPTION_OLD_KEYS, ejecutar este script y después quitar la anterior.
  */

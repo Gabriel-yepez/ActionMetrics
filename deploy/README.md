@@ -150,8 +150,8 @@ Automáticos: **cada push a `main`** (normalmente un merge desde `dev`) ejecuta:
 
 1. **CI** completa (pruebas de seguridad, lint, build). Si falla, no se despliega nada.
 2. **Imágenes** `ghcr.io/<usuario>/actionmetrics-{backend,frontend}` etiquetadas con el commit y `latest`.
-3. **Despliegue** por SSH con `deploy.sh`: descarga las imágenes, cifra los datos sensibles que aún
-   no lo estén (`db/cifrar-datos.js`), reinicia y espera a que los
+3. **Despliegue** por SSH con `deploy.sh`: descarga las imágenes, aplica las migraciones de la base de
+   datos y cifra los datos sensibles que aún no lo estén (`db/migraciones.js`), reinicia y espera a que los
    servicios estén *healthy*. **Si fallan, vuelve automáticamente a la versión anterior** y el
    workflow termina en rojo.
 4. Comprueba `https://api.tudominio.com/api/health` a través de Nginx.

@@ -80,5 +80,9 @@ npm run lint     # ESLint
 
 ### Security
 - Sensitive DB fields are encrypted at rest with AES-256-GCM (`services/dataEncryption.js`, key in `DATA_ENCRYPTION_KEY`): models declare them with `encryptedAttribute(table, field)`, which encrypts on set and decrypts on get, so API responses carry plain text. They can't be used in SQL `WHERE`/`ORDER BY` (filter in JS after loading), and `raw: true` queries return ciphertext. `db/cifrar-datos.js` encrypts legacy rows / rotates keys (`DATA_ENCRYPTION_OLD_KEYS`)
+- Accounts: public registration creates a pending employee (`usuario.aprobado = false`) who can't log in until a dept admin of that department or the super admin approves it (PUT `/usuarios/:id` with `aprobado: true`). Dept admins manage only employees of their department and themselves
+- Sessions: the JWT carries `sv` = `usuario.sesion_version`; `verifyToken` rejects mismatches. Logout (`revokeSessions`) and password changes increment it, closing every open session
+- Schema changes go in `db/migraciones.js` (idempotent, run by `db/setup.js` and on every deploy), not only in the models
+- Route ids are validated by `router.param` (positive integers); report previews are cached under random UUIDs bound to their owner and can be saved only once
 - Rate limiting: 500 req/15min global, 20 auth attempts/15min
 - Helmet security headers, CORS via `CORS_ORIGINS` env var

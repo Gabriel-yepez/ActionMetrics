@@ -9,7 +9,7 @@ export const validateWithSchema = (schema, data) => {
   if (result.success) return {};
 
   const errors = {};
-  result.error.errors.forEach((err) => {
+  result.error.issues.forEach((err) => {
     const field = err.path[0];
     if (field && !errors[field]) {
       errors[field] = err.message;

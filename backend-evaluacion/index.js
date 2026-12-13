@@ -70,8 +70,15 @@ app.use('/api/reportes/ai', aiLimiter);
 // Middlewares
 app.use(cookieParser());
 app.use(express.json({ limit: '1mb' }));
-app.use(express.urlencoded({ extended: true, limit: '1mb' }));
-app.use(morgan("dev"))
+// Sin express.urlencoded: la API solo recibe JSON (y archivos multipart); aceptar formularios
+// HTML permitiría enviarle peticiones desde formularios de otros sitios (CSRF)
+
+// Logs de peticiones. En producción sin la query string: puede llevar datos personales
+// (ej. ?search=<nombre o email>) y los logs no están cifrados.
+morgan.token('path', (req) => req.originalUrl.split('?')[0]);
+app.use(morgan(process.env.NODE_ENV === 'production'
+  ? ':remote-addr :method :path :status :res[content-length] - :response-time ms'
+  : 'dev'))
 
 // Documentos y reportes PDF: solo con sesión y permiso sobre el recurso
 app.use(filesRouter(allowedOrigins));

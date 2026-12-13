@@ -2,7 +2,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { fetchUsers } from '@/services/search';
 import { fetchData, fetchEvaluaciones, fetchEvaluacionesByUser } from '@/services/api';
 import { deleteUser } from '@/services/delete';
-import { crearUsuario } from '@/services/usuario';
+import { crearUsuario, aprobarUsuario } from '@/services/usuario';
 import { fetchObjetivos, crearObjetivo, actualizarObjetivo } from '@/services/objetivo';
 import { getReport,getReportIA } from '@/services/reporte';
 import { createEvaluacion, getEvaluaciones } from '@/services/evaluacion';
@@ -124,6 +124,18 @@ export function useDeleteUser() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: [queryKeys.users] });
       queryClient.invalidateQueries({ queryKey: [queryKeys.usuariosCount] });
+    }
+  });
+}
+
+// Hook para aprobar una cuenta del registro público
+export function useApproveUser() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (id) => aprobarUsuario(id),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: [queryKeys.users] });
     }
   });
 }

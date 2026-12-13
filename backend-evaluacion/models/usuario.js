@@ -27,6 +27,19 @@ module.exports = (sequelize)=>{
                 type: DataTypes.INTEGER,
                 allowNull: true,
             },
+            // Cuentas del registro público: pendientes hasta que un administrador las apruebe
+            aprobado:{
+                type: DataTypes.BOOLEAN,
+                allowNull: false,
+                defaultValue: true,
+            },
+            // Va en el token de sesión; al incrementarse (logout, cambio de contraseña)
+            // invalida todos los tokens emitidos antes
+            sesion_version:{
+                type: DataTypes.INTEGER,
+                allowNull: false,
+                defaultValue: 0,
+            },
         },{
             freezeTableName: true,
             timestamps: false,
@@ -48,6 +61,8 @@ module.exports = (sequelize)=>{
                     if (usuario.changed('password')) {
                         const hash = await bcrypt.hash(usuario.password, 10);
                         usuario.password = hash;
+                        // Cambiar la contraseña cierra las sesiones abiertas con la anterior
+                        usuario.sesion_version = (usuario.sesion_version || 0) + 1;
                     }
                 }
             }
@@ -58,6 +73,7 @@ module.exports = (sequelize)=>{
     Usuario.prototype.toJSON = function () {
         const values = { ...this.get() }
         delete values.password
+        delete values.sesion_version
         return values
     }
 

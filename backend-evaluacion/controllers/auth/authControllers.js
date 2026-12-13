@@ -1,7 +1,7 @@
 const userServices = require("../../services/userServices")
 const services = new userServices()
 const bcrypt = require("bcrypt");
-const { generateToken, setTokenCookie, clearTokenCookie } = require("../../middleware/authMiddleware");
+const { generateToken, setTokenCookie, clearTokenCookie, revokeSessions } = require("../../middleware/authMiddleware");
 const { ROL } = require("../../middleware/access");
 
 // Hash de referencia para comparar cuando el usuario no existe: el login tarda lo mismo
@@ -25,19 +25,15 @@ const registerUser = async (req, res)=>{
 
         // El registro público siempre crea empleados: el rol nunca lo elige el cliente.
         // Gerentes y super admins se crean desde el panel de un administrador.
-        const newUser = await services.createUser({ ...req.body, id_rol: ROL.EMPLEADO })
+        // La cuenta queda pendiente: elegir un departamento no da acceso a sus datos hasta
+        // que un administrador de ese departamento (o el super admin) la aprueba.
+        const newUser = await services.createUser({ ...req.body, id_rol: ROL.EMPLEADO, aprobado: false })
 
-        // Excluir el password de la respuesta
-        const { password: _, ...userSinPassword } = newUser.toJSON ? newUser.toJSON() : newUser;
-
-        // Setear token en cookie httpOnly
-        const token = generateToken(newUser);
-        setTokenCookie(res, token);
-
+        // Sin cookie de sesión: no puede entrar hasta que la aprueben
         res.status(201).json({
             ok: true,
-            data: userSinPassword,
-            message: "Registro exitoso"
+            data: { id: newUser.id, nombre_usuario: newUser.nombre_usuario, aprobado: false },
+            message: "Registro exitoso. Un administrador debe aprobar tu cuenta antes de que puedas iniciar sesión."
         })
     } catch (error) {
         console.log("error :>> ", error);
@@ -62,6 +58,10 @@ const loginUser = async (req, res) => {
       // Mismo mensaje y mismo costo de cómputo tanto si el usuario no existe como si la contraseña falla.
       const isMatch = await bcrypt.compare(password, user ? user.password : DUMMY_HASH);
       if (!user || !isMatch) return res.status(401).json({ ok: false, data: null, message: CREDENCIALES_INVALIDAS });
+      // Solo se informa después de comprobar la contraseña (no revela qué cuentas existen)
+      if (!user.aprobado) {
+        return res.status(403).json({ ok: false, data: null, message: "Tu cuenta está pendiente de aprobación por un administrador." });
+      }
 
       // Excluir el password del objeto de respuesta
       const { password: _, ...userSinPassword } = user.toJSON ? user.toJSON() : user;
@@ -81,7 +81,10 @@ const loginUser = async (req, res) => {
     }
   };
 
-const logoutUser = (req, res) => {
+const logoutUser = async (req, res) => {
+    // Invalida el token en el servidor (no basta con borrar la cookie: una copia del
+    // token seguiría sirviendo hasta que expire). Cierra las sesiones de todos los dispositivos.
+    await revokeSessions(req.cookies?.token);
     clearTokenCookie(res);
     res.status(200).json({ ok: true, data: null, message: "Sesión cerrada exitosamente" });
 };

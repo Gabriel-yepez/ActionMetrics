@@ -44,7 +44,8 @@ class DocumentService {
       if (!filePath) throw new Error('Nombre de archivo inválido');
 
       // Guardar el archivo
-      fs.writeFileSync(filePath, file.buffer);
+      // 'wx': nunca sobrescribir un archivo existente
+      fs.writeFileSync(filePath, file.buffer, { flag: 'wx' });
 
       // Crear la URL del documento
       const documentUrl = `/document/${fileName}`;

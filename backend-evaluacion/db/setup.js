@@ -8,7 +8,7 @@
 
 require('dotenv').config();
 const { sequelize, Rol, TipoObjetivo } = require('./sequelize');
-const { cifrarDatos } = require('./cifrar-datos');
+const { aplicarMigraciones } = require('./migraciones');
 
 async function setup() {
   try {
@@ -20,8 +20,8 @@ async function setup() {
     await sequelize.sync({ alter: true });
     console.log('Todas las tablas sincronizadas correctamente.\n');
 
-    // Cifrar datos sensibles guardados antes de activar el cifrado
-    await cifrarDatos(sequelize);
+    // Índices y datos (ej. cifrar los datos sensibles guardados antes de activar el cifrado)
+    await aplicarMigraciones(sequelize);
     console.log();
 
     // Insertar roles iniciales si no existen

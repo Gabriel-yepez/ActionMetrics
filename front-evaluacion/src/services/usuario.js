@@ -22,3 +22,20 @@ export const crearUsuario = async (userData) => {
     throw error
   }
 }
+
+/**
+ * Aprueba una cuenta creada desde el registro público
+ * @param {number} id - ID del usuario
+ * @returns {Promise<object>} - Usuario actualizado
+ */
+export const aprobarUsuario = async (id) => {
+  const res = await authFetch(`/usuarios/${id}`, {
+    method: 'PUT',
+    body: JSON.stringify({ aprobado: true }),
+  })
+  const result = await res.json()
+  if (!res.ok) {
+    throw new Error(result.message || 'Error al aprobar usuario')
+  }
+  return result.data
+}

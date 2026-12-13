@@ -1,4 +1,4 @@
-const { app, BrowserWindow, Menu, shell, dialog, utilityProcess } = require('electron');
+const { app, BrowserWindow, Menu, shell, dialog, utilityProcess, session } = require('electron');
 const path = require('path');
 
 // Determinar si estamos en desarrollo o producción
@@ -41,6 +41,9 @@ function createWindow() {
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true,
       nodeIntegration: false,
+      // Proceso de renderizado aislado del sistema (sin acceso a Node aunque haya un XSS)
+      sandbox: true,
+      webSecurity: true,
     },
     show: false, // Mostrar cuando esté listo para evitar flash blanco
   });
@@ -291,6 +294,14 @@ function createMenu() {
 
 // Inicialización de la app
 app.whenReady().then(() => {
+  // La app no usa cámara, micrófono, ubicación, notificaciones, etc.: denegar los permisos
+  // que pida una página (por ejemplo, contenido inyectado). Solo se permiten la pantalla
+  // completa (visor de PDF) y copiar al portapapeles.
+  const PERMISOS_PERMITIDOS = new Set(['fullscreen', 'clipboard-sanitized-write']);
+  session.defaultSession.setPermissionRequestHandler((_webContents, permission, callback) => {
+    callback(PERMISOS_PERMITIDOS.has(permission));
+  });
+
   createMenu();
   createWindow();
 
